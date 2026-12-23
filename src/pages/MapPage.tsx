@@ -19,7 +19,6 @@ import 'leaflet.markercluster/dist/MarkerCluster.css'
 import 'leaflet.markercluster/dist/MarkerCluster.Default.css'
 import L from 'leaflet'
 import MarkerClusterGroup from 'react-leaflet-cluster'
-const cartoApiKey = import.meta.env.VITE_CARTO_API_KEY;
 
 delete (L.Icon.Default.prototype as { _getIconUrl?: unknown })._getIconUrl
 L.Icon.Default.mergeOptions({
@@ -259,7 +258,7 @@ function MapPage() {
 
   const tileUrl = useMemo(() => {
     if (theme === 'dark') {
-      return 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png?key=${cartoApiKey}'
+      return 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png?key=cb1_5lif_3_bb724234b975be9b937604dc'
     }
     return 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png'
   }, [theme])
