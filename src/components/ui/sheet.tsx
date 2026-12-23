@@ -1,7 +1,9 @@
+import { useRef } from 'react'
 import type { ReactNode } from 'react'
 import { X } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { Button } from './button'
+import { useFocusTrap } from '@/hooks/useFocusTrap'
 
 type SheetSide = 'left' | 'right' | 'top' | 'bottom'
 
@@ -21,6 +23,11 @@ const sideClasses: Record<SheetSide, string> = {
 }
 
 const Sheet = ({ open, onOpenChange, children, side = 'right', title = 'Menü' }: SheetProps) => {
+  const panelRef = useRef<HTMLDivElement | null>(null)
+  const titleId = 'sheet-title'
+
+  useFocusTrap(panelRef, open)
+
   const translateClass =
     side === 'left'
       ? open
@@ -40,7 +47,7 @@ const Sheet = ({ open, onOpenChange, children, side = 'right', title = 'Menü' }
     <>
       <button
         type="button"
-        className="fixed inset-0 z-40 bg-black/50 backdrop-blur-sm transition-opacity duration-300"
+        className="fixed inset-0 z-[1100] bg-black/50 backdrop-blur-sm transition-opacity duration-300"
         style={{
           opacity: open ? 1 : 0,
           pointerEvents: open ? 'auto' : 'none',
@@ -53,18 +60,22 @@ const Sheet = ({ open, onOpenChange, children, side = 'right', title = 'Menü' }
             onOpenChange(false)
           }
         }}
-        aria-label="Close menu"
+        aria-label="Kapat"
       />
       <div
+        ref={panelRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
         className={cn(
-          'fixed z-50 w-full sm:w-80 bg-background shadow-lg transition-transform duration-300 ease-out',
+          'fixed z-[1101] w-full sm:w-80 bg-background shadow-lg transition-transform duration-300 ease-out',
           sideClasses[side],
-          translateClass
+          translateClass,
         )}
       >
         <div className="flex h-full flex-col pt-16">
           <div className="flex items-center justify-between border-b p-4">
-            <h2 className="text-lg font-semibold truncate">{title}</h2>
+            <h2 id={titleId} className="text-lg font-semibold truncate">{title}</h2>
             <Button
               variant="ghost"
               size="icon"

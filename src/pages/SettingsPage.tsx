@@ -2,14 +2,16 @@ import { useNavigate } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
 import { ArrowLeft, Moon, Sun } from 'lucide-react'
 import { useTheme } from '@/context/ThemeContext'
+import PageBreadcrumb from '@/components/PageBreadcrumb'
 
 function SettingsPage() {
   const navigate = useNavigate()
   const { theme, toggleTheme } = useTheme()
 
   return (
-    <div className="min-h-screen bg-background p-4 sm:p-8">
+    <main id="main-content" className="min-h-screen bg-background p-4 sm:p-8">
       <div className="max-w-2xl mx-auto space-y-6">
+        <PageBreadcrumb current="Ayarlar" />
         <Button
           variant="ghost"
           onClick={() => navigate('/')}
@@ -34,6 +36,7 @@ function SettingsPage() {
                 variant="outline"
                 size="lg"
                 onClick={toggleTheme}
+                aria-pressed={theme === 'dark'}
                 className="w-full sm:w-auto justify-center flex items-center gap-2 transform-gpu hover:scale-105 hover:shadow-md active:scale-[0.99]"
               >
                 {theme === 'dark' ? (
@@ -59,7 +62,7 @@ function SettingsPage() {
           </div>
         </div>
       </div>
-    </div>
+    </main>
   )
 }
 

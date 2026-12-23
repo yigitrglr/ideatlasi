@@ -4,12 +4,15 @@ import type { LeafletEventHandlerFnMap, LeafletMouseEvent } from 'leaflet'
 import { Menu, Search, Moon, Sun } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Sheet } from '@/components/ui/sheet'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { usePhilosophers } from '@/context/PhilosopherContext'
 import { useTheme } from '@/context/ThemeContext'
 import PhilosopherDetail from '@/components/PhilosopherDetail'
 import SearchAndFilters from '@/components/SearchAndFilters'
 import { ImageSkeleton } from '@/components/Skeleton'
+import MapController from '@/components/MapController'
+import PeriodLegend from '@/components/PeriodLegend'
+import { periodColors } from '@/lib/periodColors'
 import type { Philosopher } from '@/types/philosopher'
 import 'leaflet/dist/leaflet.css'
 import 'leaflet.markercluster/dist/MarkerCluster.css'
@@ -23,19 +26,6 @@ L.Icon.Default.mergeOptions({
   iconUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/images/marker-icon.png',
   shadowUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/images/marker-shadow.png',
 })
-
-const periodColors: Record<string, string> = {
-  'Antik Yunan': '#3b82f6',
-  'Helenistik Dönem': '#8b5cf6',
-  'Geç Antik Çağ': '#ec4899',
-  'Orta Çağ': '#f59e0b',
-  'Rönesans': '#10b981',
-  'Modern Felsefe': '#ef4444',
-  'Aydınlanma': '#f59e0b',
-  'Alman İdealizmi': '#6366f1',
-  '19. Yüzyıl Felsefesi': '#14b8a6',
-  '20. Yüzyıl Felsefesi': '#8b5cf6',
-}
 
 interface PhilosopherPopupImageProps {
   philosopher: Philosopher
@@ -152,6 +142,7 @@ function createCustomIcon(color: string, name: string, index = 0): L.DivIcon {
 function MapPage() {
   const [menuOpen, setMenuOpen] = useState(false)
   const [searchOpen, setSearchOpen] = useState(false)
+  const [searchParams, setSearchParams] = useSearchParams()
   const navigate = useNavigate()
   const {
     philosophers,
@@ -169,24 +160,45 @@ function MapPage() {
   } = usePhilosophers()
   const { theme, toggleTheme } = useTheme()
   const iconCacheRef = useRef<Map<string, L.DivIcon>>(new Map())
+  const urlSyncSourceRef = useRef<'url' | 'state' | null>(null)
 
   useEffect(() => {
-    const params = new URLSearchParams(globalThis.location?.search ?? '')
-    const id = params.get('philosopher')
+    if (urlSyncSourceRef.current === 'state') {
+      urlSyncSourceRef.current = null
+      return
+    }
+    const id = searchParams.get('philosopher')
     if (!id || philosophers.length === 0) return
 
-    const found = philosophers.find(p => String(p.id) === String(id))
-    if (found) {
-      setSelectedPhilosopher(found)
-      addToRecentlyViewed(found)
+    const found = philosophers.find(p => String(p.id) === id)
+    if (!found) return
+    urlSyncSourceRef.current = 'url'
+    setSelectedPhilosopher(found)
+    addToRecentlyViewed(found)
+  }, [philosophers, searchParams, setSelectedPhilosopher, addToRecentlyViewed])
+
+  useEffect(() => {
+    if (urlSyncSourceRef.current === 'url') {
+      urlSyncSourceRef.current = null
+      return
     }
-  }, [philosophers, setSelectedPhilosopher, addToRecentlyViewed])
+    const current = searchParams.get('philosopher')
+    const next = selectedPhilosopher ? String(selectedPhilosopher.id) : null
+    if (current === next) return
+    urlSyncSourceRef.current = 'state'
+    if (next) {
+      setSearchParams({ philosopher: next }, { replace: true })
+    } else {
+      setSearchParams({}, { replace: true })
+    }
+  }, [selectedPhilosopher, searchParams, setSearchParams])
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         setMenuOpen(false)
         setSearchOpen(false)
+        setSelectedPhilosopher(null)
       }
       if ((e.ctrlKey || e.metaKey) && e.key === 'k') {
         e.preventDefault()
@@ -202,7 +214,7 @@ function MapPage() {
 
     globalThis.addEventListener('keydown', handleKeyDown)
     return () => globalThis.removeEventListener('keydown', handleKeyDown)
-  }, [])
+  }, [setSelectedPhilosopher])
 
   const toggleMenu = useCallback(() => {
     setMenuOpen(prev => !prev)
@@ -246,7 +258,7 @@ function MapPage() {
 
   const tileUrl = useMemo(() => {
     if (theme === 'dark') {
-      return 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png'
+      return 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png?key=cb1_5lif_1_5b121bd2b917403dde6112e8'
     }
     return 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png'
   }, [theme])
@@ -264,7 +276,7 @@ function MapPage() {
   }, [setSelectedPhilosopher])
 
   return (
-    <div className="relative w-full h-screen">
+    <main id="main-content" className="relative w-full h-screen">
       <div className="absolute top-0 left-0 right-0 z-[1000] bg-background/95 backdrop-blur-sm border-b border-border shadow-sm">
         <div className="flex items-center justify-between px-3 sm:px-4 py-2">
           <button
@@ -281,6 +293,7 @@ function MapPage() {
               onClick={toggleSearch}
               title="Ara ve Filtrele (Ctrl+K)"
               aria-label="Ara ve filtrele"
+              aria-expanded={searchOpen}
               className={searchOpen ? 'bg-accent/60' : ''}
             >
               <Search className="h-5 w-5" />
@@ -291,6 +304,7 @@ function MapPage() {
               onClick={toggleTheme}
               title="Tema Değiştir"
               aria-label="Tema değiştir"
+              aria-pressed={theme === 'dark'}
               className="transition-transform duration-500 ease-out hover:rotate-180"
             >
               {theme === 'dark' ? (
@@ -305,6 +319,7 @@ function MapPage() {
               onClick={toggleMenu}
               title="Menü (Ctrl+M)"
               aria-label="Menüyü aç"
+              aria-expanded={menuOpen}
               className={`transition-all duration-300 ease-out hover:scale-110 ${menuOpen ? 'bg-accent' : ''}`}
             >
               <Menu className="h-5 w-5" />
@@ -388,6 +403,7 @@ function MapPage() {
         style={{ height: '100dvh', width: '100%', zIndex: 0 }}
         scrollWheelZoom
       >
+        <MapController philosopher={selectedPhilosopher} />
         <TileLayer
           attribution={
             theme === 'dark'
@@ -418,38 +434,8 @@ function MapPage() {
       )}
 
       {!selectedPhilosopher && !menuOpen && !searchOpen && (
-        <div className="absolute bottom-20 left-3 right-3 sm:left-auto sm:right-3 sm:bottom-4 z-[900] bg-background/95 backdrop-blur-sm border border-border rounded-lg shadow-lg animate-smooth-fade-in">
-          <div className="sm:hidden p-2">
-            <h4 className="text-[10px] font-semibold mb-1.5 text-center">Dönemler</h4>
-            <div className="flex flex-wrap gap-1.5 text-[9px] leading-tight justify-center">
-              {Object.entries(periodColors).map(([period, color]) => (
-                <div
-                  key={period}
-                  className="flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-muted/70"
-                >
-                  <div
-                    className="w-2 h-2 rounded-full border border-white/80 flex-shrink-0"
-                    style={{ backgroundColor: color }}
-                  />
-                  <span className="truncate max-w-[70px]">{period}</span>
-                </div>
-              ))}
-            </div>
-          </div>
-          <div className="hidden sm:block p-3 min-w-[180px]">
-            <h4 className="text-sm font-semibold mb-2">Dönemler</h4>
-            <div className="space-y-1.5 text-xs">
-              {Object.entries(periodColors).map(([period, color]) => (
-                <div key={period} className="flex items-center gap-2">
-                  <div
-                    className="w-3 h-3 rounded-full border-2 border-white flex-shrink-0 shadow-sm"
-                    style={{ backgroundColor: color }}
-                  />
-                  <span className="truncate">{period}</span>
-                </div>
-              ))}
-            </div>
-          </div>
+        <div className="hidden sm:block absolute right-3 bottom-4 z-[900] bg-background/95 backdrop-blur-sm border border-border rounded-lg shadow-lg animate-smooth-fade-in">
+          <PeriodLegend />
         </div>
       )}
 
@@ -472,7 +458,7 @@ function MapPage() {
           </Button>
         </div>
       </div>
-    </div>
+    </main>
   )
 }
 

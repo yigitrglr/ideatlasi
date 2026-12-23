@@ -3,6 +3,7 @@ import { useMemo } from 'react'
 import { Button } from '@/components/ui/button'
 import { ArrowLeft, Users, MapPin, Book, TrendingUp } from 'lucide-react'
 import { usePhilosophers } from '@/context/PhilosopherContext'
+import PageBreadcrumb from '@/components/PageBreadcrumb'
 
 interface AboutStats {
   total: number
@@ -50,8 +51,9 @@ function AboutPage() {
   }, [philosophers])
 
   return (
-    <div className="min-h-screen bg-background p-8">
+    <main id="main-content" className="min-h-screen bg-background p-4 sm:p-8">
       <div className="max-w-4xl mx-auto space-y-6">
+        <PageBreadcrumb current="Hakkımızda" />
         <Button
           variant="ghost"
           onClick={() => navigate('/')}
@@ -173,7 +175,7 @@ function AboutPage() {
           </div>
         </div>
       </div>
-    </div>
+    </main>
   )
 }
 

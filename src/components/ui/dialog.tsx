@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback, useRef, type ReactNode, type CSSPrope
 import { X } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { Button } from './button'
+import { useFocusTrap } from '@/hooks/useFocusTrap'
 
 interface DialogProps {
   open: boolean
@@ -18,6 +19,10 @@ const Dialog = ({ open, onOpenChange, children, title }: DialogProps) => {
   const [isDragging, setIsDragging] = useState(false)
   const touchStartYRef = useRef<number | null>(null)
   const handleRef = useRef<HTMLDivElement | null>(null)
+  const panelRef = useRef<HTMLDivElement | null>(null)
+  const titleId = 'philosopher-dialog-title'
+
+  useFocusTrap(panelRef, shouldRender && isMounted && !isClosing)
 
   useEffect(() => {
     if (open) {
@@ -104,7 +109,7 @@ const Dialog = ({ open, onOpenChange, children, title }: DialogProps) => {
     <>
       <button
         type="button"
-        className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm"
+        className="fixed inset-0 z-[1100] bg-black/50 backdrop-blur-sm"
         style={{
           opacity: isClosing ? 0 : (isMounted ? 1 : 0),
           transition: 'opacity 0.4s cubic-bezier(0.16, 1, 0.3, 1)',
@@ -118,11 +123,15 @@ const Dialog = ({ open, onOpenChange, children, title }: DialogProps) => {
             requestClose()
           }
         }}
-        aria-label="Close dialog"
+        aria-label="Diyaloğu kapat"
       />
       <div
+        ref={panelRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={title ? titleId : undefined}
         className={cn(
-          'fixed z-50 grid bg-background shadow-lg dialog-container',
+          'fixed z-[1101] grid bg-background shadow-lg dialog-container',
           'inset-x-0 bottom-0 max-h-[80vh] rounded-t-2xl border-t border-l border-r',
           'sm:left-1/2 sm:top-[calc(50%+1.5rem)] sm:bottom-auto sm:max-w-2xl sm:max-h-[90vh] sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-lg sm:border sm:mx-0 lg:max-w-4xl lg:max-h-[92vh]',
           !isDragging && isMounted && !isClosing && 'opacity-100 translate-y-0 sm:scale-100',
@@ -152,13 +161,17 @@ const Dialog = ({ open, onOpenChange, children, title }: DialogProps) => {
         </div>
 
         <div className="flex items-center justify-between border-b px-4 py-3 sm:px-6 sm:py-4">
-          {title && <h2 className="text-base sm:text-2xl font-semibold pr-2 truncate flex-1">{title}</h2>}
+          {title && (
+            <h2 id={titleId} className="text-base sm:text-2xl font-semibold pr-2 truncate flex-1">
+              {title}
+            </h2>
+          )}
           <Button
             variant="ghost"
             size="icon"
             className="h-8 w-8 sm:h-6 sm:w-6 flex-shrink-0 -mr-2 sm:mr-0"
             onClick={requestClose}
-            aria-label="Close"
+            aria-label="Kapat"
           >
             <X className="h-5 w-5 sm:h-4 sm:w-4" />
           </Button>
