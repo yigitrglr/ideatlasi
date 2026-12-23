@@ -138,3 +138,27 @@ export function AboutPageSkeleton() {
     </div>
   )
 }
+
+export function MapPageSkeleton() {
+  return (
+    <div className="relative w-full h-screen bg-muted/40 animate-fade-in" aria-busy="true" aria-label="Harita yükleniyor">
+      <div className="absolute top-0 left-0 right-0 z-[1000] bg-background/95 border-b border-border px-3 py-2 flex items-center justify-between">
+        <Skeleton className="h-6 w-28 rounded" />
+        <div className="flex gap-2">
+          <Skeleton className="h-9 w-9 rounded-md" />
+          <Skeleton className="h-9 w-9 rounded-md" />
+          <Skeleton className="h-9 w-9 rounded-md" />
+        </div>
+      </div>
+      <div className="absolute inset-0 pt-12">
+        <Skeleton className="h-full w-full rounded-none" />
+      </div>
+      <div className="hidden sm:block absolute bottom-4 right-3 z-[900]">
+        <Skeleton className="h-52 w-44 rounded-lg" />
+      </div>
+      <div className="absolute bottom-3 left-3 right-3 sm:hidden z-[950]">
+        <Skeleton className="h-12 w-full rounded-full" />
+      </div>
+    </div>
+  )
+}

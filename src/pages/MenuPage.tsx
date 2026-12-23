@@ -6,7 +6,8 @@ function MenuPage() {
   const navigate = useNavigate()
 
   return (
-    <div
+    <main
+      id="main-content"
       className="min-h-screen flex items-center justify-center transition-all duration-300 ease-out"
       style={{
         background: `linear-gradient(to bottom right, hsl(var(--background)), hsl(var(--muted)))`,
@@ -59,7 +60,7 @@ function MenuPage() {
           </Button>
         </div>
       </div>
-    </div>
+    </main>
   )
 }
 

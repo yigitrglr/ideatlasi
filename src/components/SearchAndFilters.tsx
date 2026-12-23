@@ -1,4 +1,4 @@
-import { useMemo, useState, useEffect } from 'react'
+import { useMemo, useState, useEffect, useRef, useCallback } from 'react'
 import { Search, X, History, Filter, Star, Clock } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -7,6 +7,9 @@ import { Slider } from '@/components/ui/slider'
 import { usePhilosophers } from '@/context/PhilosopherContext'
 import { Sheet } from '@/components/ui/sheet'
 import SearchSuggestions from '@/components/SearchSuggestions'
+import PeriodLegend from '@/components/PeriodLegend'
+import { useOutsideClick } from '@/hooks/useOutsideClick'
+import { getSearchSuggestions, displaySuggestionToSearchSuggestion } from '@/lib/getSearchSuggestions'
 import type { FilterValue, Philosopher, SearchSuggestion } from '@/types/philosopher'
 
 interface SearchAndFiltersProps {
@@ -18,11 +21,14 @@ function isPhilosopher(suggestion: SearchSuggestion): suggestion is Philosopher 
   return 'id' in suggestion && typeof (suggestion as Philosopher).id === 'number'
 }
 
+const SUGGESTIONS_LIST_ID = 'search-suggestions-list'
+
 function SearchAndFilters({ open, onOpenChange }: SearchAndFiltersProps) {
   const canUseWindow = typeof globalThis.window !== 'undefined'
   const [isMobile, setIsMobile] = useState(
-    canUseWindow ? globalThis.window.innerWidth <= 640 : true
+    canUseWindow ? globalThis.window.innerWidth <= 640 : true,
   )
+  const searchContainerRef = useRef<HTMLDivElement | null>(null)
 
   useEffect(() => {
     if (!canUseWindow) return
@@ -34,6 +40,7 @@ function SearchAndFilters({ open, onOpenChange }: SearchAndFiltersProps) {
   }, [canUseWindow])
 
   const {
+    philosophers,
     searchQuery,
     setSearchQuery,
     filters,
@@ -48,6 +55,7 @@ function SearchAndFilters({ open, onOpenChange }: SearchAndFiltersProps) {
     filteredPhilosophers,
     searchHistory,
     addToSearchHistory,
+    clearSearchHistory,
     setSelectedPhilosopher,
     addToRecentlyViewed,
     favorites,
@@ -57,16 +65,35 @@ function SearchAndFilters({ open, onOpenChange }: SearchAndFiltersProps) {
   const [showSuggestions, setShowSuggestions] = useState(false)
   const [showHistory, setShowHistory] = useState(false)
   const [debouncedQuery, setDebouncedQuery] = useState(searchQuery)
+  const [activeSuggestionIndex, setActiveSuggestionIndex] = useState(-1)
 
   useEffect(() => {
     const t = setTimeout(() => setDebouncedQuery(searchQuery), 130)
     return () => clearTimeout(t)
   }, [searchQuery])
 
+  useEffect(() => {
+    setActiveSuggestionIndex(-1)
+  }, [debouncedQuery])
+
+  const suggestions = useMemo(
+    () => getSearchSuggestions(debouncedQuery, philosophers),
+    [debouncedQuery, philosophers],
+  )
+
+  const closeDropdowns = useCallback(() => {
+    setShowSuggestions(false)
+    setShowHistory(false)
+    setActiveSuggestionIndex(-1)
+  }, [])
+
+  useOutsideClick(searchContainerRef, closeDropdowns, showSuggestions || showHistory)
+
   const controlIds = useMemo(() => ({
     period: 'filter-period',
     school: 'filter-school',
     city: 'filter-city',
+    search: 'philosopher-search',
   }), [])
 
   const handleSearchSubmit = (query: string) => {
@@ -75,40 +102,52 @@ function SearchAndFilters({ open, onOpenChange }: SearchAndFiltersProps) {
     }
   }
 
-  const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
-    if (e.key === 'Enter' && searchQuery.trim() !== '') {
-      handleSearchSubmit(searchQuery)
-      setShowSuggestions(false)
-      setShowHistory(false)
-    }
-  }
-
-  const clearSearchHistory = () => {
-    try {
-      globalThis.localStorage?.setItem('searchHistory', JSON.stringify([]))
-    } catch {
-      // ignore storage errors
-    }
-    globalThis.dispatchEvent(new Event('searchHistoryUpdated'))
-  }
-
   const handleSuggestionSelect = (suggestion: SearchSuggestion) => {
     if (isPhilosopher(suggestion)) {
       handleSearchSubmit(searchQuery)
       setSelectedPhilosopher(suggestion)
       addToRecentlyViewed(suggestion)
-      setShowSuggestions(false)
+      closeDropdowns()
       onOpenChange(false)
     } else if (suggestion.type === 'city') {
       handleSearchSubmit(searchQuery)
       setFilters({ ...filters, city: suggestion.value })
       setSearchQuery('')
-      setShowSuggestions(false)
+      closeDropdowns()
     } else if (suggestion.type === 'school') {
       handleSearchSubmit(searchQuery)
       setFilters({ ...filters, school: suggestion.value })
       setSearchQuery('')
-      setShowSuggestions(false)
+      closeDropdowns()
+    }
+  }
+
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === 'ArrowDown' && showSuggestions && suggestions.length > 0) {
+      e.preventDefault()
+      setActiveSuggestionIndex(prev => (prev < suggestions.length - 1 ? prev + 1 : 0))
+      return
+    }
+    if (e.key === 'ArrowUp' && showSuggestions && suggestions.length > 0) {
+      e.preventDefault()
+      setActiveSuggestionIndex(prev => (prev > 0 ? prev - 1 : suggestions.length - 1))
+      return
+    }
+    if (e.key === 'Enter') {
+      if (activeSuggestionIndex >= 0 && suggestions[activeSuggestionIndex]) {
+        e.preventDefault()
+        handleSuggestionSelect(
+          displaySuggestionToSearchSuggestion(suggestions[activeSuggestionIndex]),
+        )
+        return
+      }
+      if (searchQuery.trim() !== '') {
+        handleSearchSubmit(searchQuery)
+        closeDropdowns()
+      }
+    }
+    if (e.key === 'Escape') {
+      closeDropdowns()
     }
   }
 
@@ -140,18 +179,22 @@ function SearchAndFilters({ open, onOpenChange }: SearchAndFiltersProps) {
             </h3>
             <span className="text-xs text-muted-foreground">
               {filteredPhilosophers.length} filozof
+              {searchQuery.trim() ? <> · &quot;{searchQuery.trim()}&quot;</> : null}
             </span>
           </div>
 
-          <div className="relative mt-2">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground z-10" />
+          <div className="relative mt-2" ref={searchContainerRef}>
+            <label htmlFor={controlIds.search} className="sr-only">
+              Filozof, eser, fikir veya şehir ara
+            </label>
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground z-10" aria-hidden="true" />
             {searchQuery && (
               <button
                 type="button"
                 onClick={() => {
                   setSearchQuery('')
-                  setShowSuggestions(false)
                   setShowHistory(true)
+                  setShowSuggestions(false)
                 }}
                 className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground hover:text-foreground z-10 transition-all duration-200 hover:scale-110 hover:rotate-90"
                 aria-label="Aramayı temizle"
@@ -160,6 +203,12 @@ function SearchAndFilters({ open, onOpenChange }: SearchAndFiltersProps) {
               </button>
             )}
             <Input
+              id={controlIds.search}
+              role="combobox"
+              aria-expanded={showSuggestions || showHistory}
+              aria-controls={showSuggestions ? SUGGESTIONS_LIST_ID : undefined}
+              aria-autocomplete="list"
+              aria-label="Filozof, eser, fikir veya şehir ara"
               placeholder="Filozof, eser, fikir veya şehir ara..."
               value={searchQuery}
               onChange={(e) => {
@@ -175,23 +224,27 @@ function SearchAndFilters({ open, onOpenChange }: SearchAndFiltersProps) {
                   setShowSuggestions(true)
                 }
               }}
-              onBlur={() =>
-                setTimeout(() => {
-                  setShowSuggestions(false)
-                  setShowHistory(false)
-                }, 200)
-              }
               className={`group transition-all duration-200 focus:scale-[1.01] ${
                 searchQuery ? 'pl-10 pr-10' : 'pl-10'
               }`}
             />
 
             {showSuggestions && searchQuery && (
-              <SearchSuggestions searchQuery={debouncedQuery} onSelect={handleSuggestionSelect} />
+              <SearchSuggestions
+                searchQuery={debouncedQuery}
+                onSelect={handleSuggestionSelect}
+                activeIndex={activeSuggestionIndex}
+                onActiveIndexChange={setActiveSuggestionIndex}
+                listboxId={SUGGESTIONS_LIST_ID}
+              />
             )}
 
             {showHistory && searchQuery === '' && searchHistory.length > 0 && (
-              <div className="absolute top-full left-0 right-0 mt-1 bg-background border border-border rounded-lg shadow-lg z-50 max-h-60 overflow-y-auto">
+              <div
+                role="listbox"
+                aria-label="Arama geçmişi"
+                className="absolute top-full left-0 right-0 mt-1 bg-background border border-border rounded-lg shadow-lg z-50 max-h-60 overflow-y-auto"
+              >
                 <div className="p-2 border-b flex items-center justify-between">
                   <div className="flex items-center gap-2 text-sm text-muted-foreground">
                     <History className="h-4 w-4" />
@@ -333,22 +386,24 @@ function SearchAndFilters({ open, onOpenChange }: SearchAndFiltersProps) {
           </div>
 
           <div className="space-y-3">
-            <label className="text-xs font-medium block">
+            <p className="text-xs font-medium">
               Zaman Aralığı:{' '}
               {Math.abs(timeRange.start)} {timeRange.start < 0 ? 'MÖ' : 'MS'} -{' '}
               {Math.abs(timeRange.end)} {timeRange.end < 0 ? 'MÖ' : 'MS'}
-            </label>
+            </p>
 
             <div className="space-y-4">
               <div>
-                <label className="text-[11px] text-muted-foreground mb-1 block">
+                <label className="text-[11px] text-muted-foreground mb-1 block" htmlFor="time-start">
                   Başlangıç: {Math.abs(timeRange.start)}{' '}
                   {timeRange.start < 0 ? 'MÖ' : 'MS'}
                 </label>
                 <Slider
+                  id="time-start"
                   min={minYear}
                   max={Math.min(timeRange.end, maxYear)}
                   value={timeRange.start}
+                  aria-valuetext={`${Math.abs(timeRange.start)} ${timeRange.start < 0 ? 'MÖ' : 'MS'}`}
                   onChange={(value) => {
                     const newStart = Math.min(value, timeRange.end)
                     setTimeRange({ ...timeRange, start: newStart })
@@ -356,13 +411,15 @@ function SearchAndFilters({ open, onOpenChange }: SearchAndFiltersProps) {
                 />
               </div>
               <div>
-                <label className="text-[11px] text-muted-foreground mb-1 block">
+                <label className="text-[11px] text-muted-foreground mb-1 block" htmlFor="time-end">
                   Bitiş: {Math.abs(timeRange.end)} {timeRange.end < 0 ? 'MÖ' : 'MS'}
                 </label>
                 <Slider
+                  id="time-end"
                   min={Math.max(timeRange.start, minYear)}
                   max={maxYear}
                   value={timeRange.end}
+                  aria-valuetext={`${Math.abs(timeRange.end)} ${timeRange.end < 0 ? 'MÖ' : 'MS'}`}
                   onChange={(value) => {
                     const newEnd = Math.max(value, timeRange.start)
                     setTimeRange({ ...timeRange, end: newEnd })
@@ -382,6 +439,8 @@ function SearchAndFilters({ open, onOpenChange }: SearchAndFiltersProps) {
           <X className="mr-2 h-4 w-4" />
           Filtreleri Sıfırla
         </Button>
+
+        {isMobile && <PeriodLegend variant="compact" />}
       </div>
     </Sheet>
   )

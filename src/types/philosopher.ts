@@ -60,6 +60,7 @@ export interface PhilosopherContextValue {
   isFavorite: (philosopherId: number) => boolean
   searchHistory: string[]
   addToSearchHistory: (query: string) => void
+  clearSearchHistory: () => void
 }
 
 export type Theme = 'light' | 'dark'

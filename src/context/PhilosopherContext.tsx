@@ -153,6 +153,12 @@ export function PhilosopherProvider({ children }: { children: ReactNode }) {
     })
   }, [])
 
+  const clearSearchHistory = useCallback(() => {
+    safeSetItem('searchHistory', JSON.stringify([]))
+    setSearchHistory([])
+    globalThis.dispatchEvent(new Event('searchHistoryUpdated'))
+  }, [])
+
   useEffect(() => {
     const loadHistory = () => {
       try {
@@ -274,6 +280,7 @@ export function PhilosopherProvider({ children }: { children: ReactNode }) {
     isFavorite,
     searchHistory,
     addToSearchHistory,
+    clearSearchHistory,
   }), [
     philosophers,
     filteredPhilosophers,
@@ -293,6 +300,7 @@ export function PhilosopherProvider({ children }: { children: ReactNode }) {
     isFavorite,
     searchHistory,
     addToSearchHistory,
+    clearSearchHistory,
   ])
 
   return (
