@@ -258,7 +258,7 @@ function MapPage() {
 
   const tileUrl = useMemo(() => {
     if (theme === 'dark') {
-      return 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png?key=cb1_5lif_1_5b121bd2b917403dde6112e8'
+      return 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png?key=${CARTO_API_KEY}'
     }
     return 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png'
   }, [theme])
