@@ -23,6 +23,7 @@ dev-dist
 *.njsproj
 *.sln
 *.sw?
+*.env
 
 README_PWA.md
 DEPLOYMENT.md
