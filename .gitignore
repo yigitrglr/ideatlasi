@@ -23,8 +23,13 @@ dev-dist
 *.njsproj
 *.sln
 *.sw?
-*.env
 
+# Environment variables
+.env
+.env.*
+!.env.example
+
+# Documentation
 README_PWA.md
 DEPLOYMENT.md
 PLAN.md
